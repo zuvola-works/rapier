@@ -5,14 +5,19 @@ use rapier3d::{
 
 const DT: f32 = 0.016667;
 const OFFSET: f32 = 0.05;
-// Exact reproduction coordinates and translations, rounded to f32.
+// Keep the recorded coordinates and translations verbatim; the Vector
+// component type supplies the rounding (including for f64 diagnostic copies).
+#[allow(clippy::excessive_precision)]
 const CENTER_A: Vector = Vector::new(0.9000000953674316, 2.800100088119507, -3.9379653930664062);
+#[allow(clippy::excessive_precision)]
 const CENTER_B: Vector = Vector::new(0.9000000953674316, 2.800100088119507, -7.730320930480957);
+#[allow(clippy::excessive_precision)]
 const REQUEST_A: Vector = Vector::new(
     -1.0877759137883913e-8,
     -0.054502181708812714,
     0.2666719853878021,
 );
+#[allow(clippy::excessive_precision)]
 const REQUEST_B: Vector = Vector::new(
     -4.148530408087936e-9,
     -0.054502181708812714,
@@ -112,8 +117,8 @@ fn flat_b_without_snap() {
 
 #[test]
 fn wall_still_blocks_forward_motion() {
-    let wall = ColliderBuilder::cuboid(5.0, 5.0, 0.5)
-        .translation(Vector::new(0.0, 3.0, CENTER_A.z + 1.65));
+    let wall_position = Vector::new(0.0, 3.0, CENTER_A.z + 1.65);
+    let wall = ColliderBuilder::cuboid(5.0, 5.0, 0.5).translation(wall_position);
     let result = move_capsule(vec![floor(), wall], CENTER_A, REQUEST_A.with_y(0.0), SNAP);
     eprintln!("wall={result:?}");
     // The near face is 1.15 units ahead. Radius 1.0 and offset 0.05 leave 0.10.
@@ -150,7 +155,6 @@ fn steep_slope_allows_gravity_only_sliding() {
     assert!(result.translation.z > 0.02, "{result:?}");
 }
 
-
 #[test]
 fn repeated_flat_ground_motion_remains_grounded_and_clear_of_floor() {
     for (initial, request) in [(CENTER_A, REQUEST_A), (CENTER_B, REQUEST_B)] {
@@ -182,8 +186,8 @@ fn repeated_flat_ground_motion_remains_grounded_and_clear_of_floor() {
 fn wall_blocks_combined_downward_and_forward_motion() {
     for (center, request) in [(CENTER_A, REQUEST_A), (CENTER_B, REQUEST_B)] {
         for snap in [SNAP, None] {
-            let wall = ColliderBuilder::cuboid(5.0, 5.0, 0.5)
-                .translation(Vector::new(0.0, 3.0, center.z + 1.65));
+            let wall_position = Vector::new(0.0, 3.0, center.z + 1.65);
+            let wall = ColliderBuilder::cuboid(5.0, 5.0, 0.5).translation(wall_position);
             let result = move_capsule(vec![floor(), wall], center, request, snap);
             assert!(result.grounded, "{result:?}");
             assert!((result.translation.z - 0.1).abs() < 0.005, "{result:?}");
