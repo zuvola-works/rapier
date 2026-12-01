@@ -659,8 +659,17 @@ impl KinematicCharacterController {
         let horizontal_tangent_dir = Vector::ZERO;
 
         let horizontal_tangent_dir = horizontal_tangent_dir.try_normalize().unwrap_or_default();
-        let horizontal_tangent = tangent.dot(horizontal_tangent_dir) * horizontal_tangent_dir;
-        let vertical_tangent = tangent - horizontal_tangent;
+        let (horizontal_tangent, vertical_tangent) =
+            if cfg!(feature = "dim3") && horizontal_tangent_dir == Vector::ZERO {
+                // A normal parallel to up has no slope direction. Preserve the
+                // horizontal motion even if the normal's length is slightly
+                // below one and the tangent has a small vertical residual.
+                let vertical_tangent = self.up * self.up.dot(tangent);
+                (tangent - vertical_tangent, vertical_tangent)
+            } else {
+                let horizontal_tangent = tangent.dot(horizontal_tangent_dir) * horizontal_tangent_dir;
+                (horizontal_tangent, tangent - horizontal_tangent)
+            };
 
         HitDecomposition {
             normal_part,
