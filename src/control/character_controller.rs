@@ -248,6 +248,8 @@ impl KinematicCharacterController {
         let offset = self.offset.eval(dims.y);
         let max_correction = dims.y * 0.25;
         let mut applied = 0.0;
+        let mut sweep_queries = *queries;
+        sweep_queries.filter.flags |= QueryFilterFlags::EXCLUDE_SENSORS;
 
         // Run a few passes so that getting pushed out of one collider doesn’t leave the
         // character stuck inside another one.
@@ -279,8 +281,30 @@ impl KinematicCharacterController {
 
                         // `normal1` (expressed in the character’s local frame) points towards
                         // the obstacle: move backwards along it to resolve the overlap.
-                        result.translation -= (character_pos.rotation * contact.normal1) * push;
-                        applied += push;
+                        let direction = -(character_pos.rotation * contact.normal1);
+
+                        // A correction may otherwise push the character into a different
+                        // obstacle (e.g. between a rising platform and a ceiling). Sweep
+                        // the correction just like ordinary movement, ignoring separating
+                        // initial contacts but respecting other solid colliders.
+                        let allowed = sweep_queries
+                            .cast_shape(
+                                &character_pos,
+                                direction,
+                                character_shape,
+                                ShapeCastOptions {
+                                    target_distance: offset,
+                                    stop_at_penetration: false,
+                                    max_time_of_impact: push,
+                                    compute_impact_geometry_on_penetration: true,
+                                },
+                            )
+                            .map_or(push, |(_, hit)| hit.time_of_impact.clamp(0.0, push));
+                        if allowed <= 0.0 {
+                            continue;
+                        }
+                        result.translation += direction * allowed;
+                        applied += allowed;
                         corrected = true;
                     }
                 }

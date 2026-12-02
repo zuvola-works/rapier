@@ -173,3 +173,101 @@ fn overlapping_character_is_depenetrated() {
         character_pos.translation
     );
 }
+
+// An overlapping platform has no feasible full correction when another
+// solid blocks the escape direction. Do not turn that existing overlap
+// into a new one with the blocker.
+fn move_capsule_between_platform_and_ceiling(ceiling: Option<bool>, ceiling_first: bool) -> Vector {
+    let mut world = World::new();
+    let add_ceiling = |world: &mut World| {
+        if let Some(sensor) = ceiling {
+            world.colliders.insert(
+                ColliderBuilder::cuboid(3.0, 0.1, 3.0)
+                    .translation(Vector::new(0.0, 1.5, 0.0))
+                    .sensor(sensor),
+            );
+        }
+    };
+    if ceiling_first {
+        add_ceiling(&mut world);
+    }
+
+    let platform = world
+        .bodies
+        .insert(RigidBodyBuilder::dynamic().translation(Vector::new(0.0, -1.0, 0.0)));
+    world.colliders.insert_with_parent(
+        ColliderBuilder::cuboid(3.0, 0.25, 3.0),
+        platform,
+        &mut world.bodies,
+    );
+    if !ceiling_first {
+        add_ceiling(&mut world);
+    }
+
+    world.step();
+    let queries = world.broad_phase.as_query_pipeline(
+        world.narrow_phase.query_dispatcher(),
+        &world.bodies,
+        &world.colliders,
+        QueryFilter::default(),
+    );
+    let controller = KinematicCharacterController {
+        offset: rapier3d::control::CharacterLength::Absolute(0.05),
+        snap_to_ground: None,
+        ..Default::default()
+    };
+    let capsule = Capsule::new_y(0.75, 0.5);
+    let mut position = Pose::from_translation(Vector::ZERO);
+
+    for _ in 0..4 {
+        let movement = controller.move_shape(
+            IntegrationParameters::default().dt,
+            &queries,
+            &capsule,
+            &position,
+            Vector::ZERO,
+            |_| {},
+        );
+        position = Pose::from_translation(movement.translation) * position;
+        if ceiling == Some(false) {
+            // Capsule top starts at 1.25, ceiling underside is 1.4.
+            // Even repeated corrections must not create a ceiling overlap.
+            assert!(
+                position.translation.y <= 0.15 + 1.0e-4,
+                "depenetration entered a solid ceiling: {position:?}"
+            );
+        }
+    }
+    position.translation
+}
+
+#[test]
+fn depenetration_stops_at_solid_ceiling() {
+    for ceiling_first in [false, true] {
+        let translation = move_capsule_between_platform_and_ceiling(Some(false), ceiling_first);
+        // Preserve the available travel, including the controller offset.
+        assert!(
+            (translation.y - 0.1).abs() < 1.0e-3,
+            "unexpected constrained correction: {translation:?}"
+        );
+    }
+}
+
+#[test]
+fn depenetration_still_escapes_unobstructed_overlap() {
+    let translation = move_capsule_between_platform_and_ceiling(None, false);
+    // Platform top is -0.75; capsule bottom starts at -1.25.
+    assert!(
+        (translation.y - 0.55).abs() < 1.0e-3,
+        "unobstructed correction failed: {translation:?}"
+    );
+}
+
+#[test]
+fn depenetration_ignores_sensor_ceiling() {
+    let translation = move_capsule_between_platform_and_ceiling(Some(true), false);
+    assert!(
+        (translation.y - 0.55).abs() < 1.0e-3,
+        "sensor blocked correction: {translation:?}"
+    );
+}
