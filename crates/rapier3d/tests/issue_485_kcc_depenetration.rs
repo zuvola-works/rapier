@@ -177,10 +177,7 @@ fn overlapping_character_is_depenetrated() {
 // An overlapping platform has no feasible full correction when another
 // solid blocks the escape direction. Do not turn that existing overlap
 // into a new one with the blocker.
-fn move_capsule_between_platform_and_ceiling(
-    ceiling: Option<bool>,
-    ceiling_first: bool,
-) -> Vector {
+fn move_capsule_between_platform_and_ceiling(ceiling: Option<bool>, ceiling_first: bool) -> Vector {
     let mut world = World::new();
     let add_ceiling = |world: &mut World| {
         if let Some(sensor) = ceiling {
