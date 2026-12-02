@@ -192,9 +192,9 @@ fn move_capsule_between_platform_and_ceiling(ceiling: Option<bool>, ceiling_firs
         add_ceiling(&mut world);
     }
 
-    let platform = world.bodies.insert(
-        RigidBodyBuilder::dynamic().translation(Vector::new(0.0, -1.0, 0.0)),
-    );
+    let platform = world
+        .bodies
+        .insert(RigidBodyBuilder::dynamic().translation(Vector::new(0.0, -1.0, 0.0)));
     world.colliders.insert_with_parent(
         ColliderBuilder::cuboid(3.0, 0.25, 3.0),
         platform,
